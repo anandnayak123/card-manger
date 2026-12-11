@@ -90,11 +90,19 @@ profileForm.addEventListener("submit", async (e) => {
 const cardsGrid = document.getElementById("cardsGrid");
 const emptyState = document.getElementById("emptyState");
 
-function dueBadge(dueDate) {
+function dueBadge(dueDate, usedLimit) {
+  // No outstanding balance -> nothing is actually due, so never flag this
+  // as overdue or due-soon, no matter how old the due date is.
+  if (!(Number(usedLimit) > 0)) {
+    return { cls: "ok", label: "No balance due" };
+  }
+
   const days = daysUntil(dueDate);
+  if (days <= -3) return { cls: "overdue", label: `URGENT: Overdue by ${Math.abs(days)}d` };
   if (days < 0) return { cls: "overdue", label: `Overdue by ${Math.abs(days)}d` };
   if (days === 0) return { cls: "overdue", label: "Due today" };
-  if (days <= 3) return { cls: "soon", label: `Due in ${days}d` };
+  if (days <= 2) return { cls: "soon", label: `Due in ${days}d` };
+  if (days <= 5) return { cls: "soon", label: `Due in ${days}d` };
   return { cls: "ok", label: `Due in ${days}d` };
 }
 
@@ -104,7 +112,7 @@ function renderCards(cards) {
   emptyState.style.display = cards.length ? "none" : "block";
 
   for (const card of cards) {
-    const badge = dueBadge(card.dueDate);
+    const badge = dueBadge(card.dueDate, card.usedLimit);
     const pct = Math.min(100, card.usagePercent);
     const barClass = pct >= 90 ? "danger" : pct >= 70 ? "warn" : "";
 
