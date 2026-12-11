@@ -67,20 +67,34 @@ function formatDate(d) {
 async function sendDueDateReminder({ toEmail, username, card, daysLeft }) {
   const leftover = Number(card.totalLimit) - Number(card.usedLimit);
   const overdue = daysLeft < 0;
+  // Once the due date has passed, every day's reminder (1, 2 and 3 days
+  // overdue) is treated as urgent/critical, not just a one-off on day 3.
+  const critical = overdue;
 
-  const subject = overdue
+  const subject = critical
+    ? `URGENT: Payment ${Math.abs(daysLeft)} days overdue — ${card.bank} card ending ${card.last4}`
+    : overdue
     ? `Payment overdue: ${card.bank} card ending ${card.last4}`
     : daysLeft === 0
     ? `Due today: ${card.bank} card ending ${card.last4}`
     : `Payment due in ${daysLeft} day${daysLeft === 1 ? "" : "s"}: ${card.bank} card ending ${card.last4}`;
 
-  const statusLine = overdue
+  const statusLine = critical
+    ? `This bill was due on <strong>${formatDate(card.dueDate)}</strong> and is now <strong>${Math.abs(daysLeft)} days overdue</strong>. Please pay as soon as possible to avoid late fees or interest.`
+    : overdue
     ? `This bill was due on <strong>${formatDate(card.dueDate)}</strong> and appears to be overdue.`
     : `This bill is due on <strong>${formatDate(card.dueDate)}</strong>.`;
 
+  const headingColor = critical ? "#b3261e" : "#1f3864";
+  const heading = critical ? "⚠ Urgent: payment overdue" : "Card payment reminder";
+  const banner = critical
+    ? `<div style="background:#fdecea; color:#b3261e; padding:10px 14px; border-radius:6px; font-weight:bold; margin-bottom:16px;">This payment is ${Math.abs(daysLeft)} days overdue and needs attention.</div>`
+    : "";
+
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
-      <h2 style="color:#1f3864;">Card payment reminder</h2>
+      <h2 style="color:${headingColor};">${heading}</h2>
+      ${banner}
       <p>Hi ${username},</p>
       <p>${statusLine}</p>
       <table style="width:100%; border-collapse: collapse; margin: 16px 0;">
