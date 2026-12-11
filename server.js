@@ -38,6 +38,33 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use("/api/auth", authRoutes);
 app.use("/api/cards", cardRoutes);
 
+// GET /api/cron/run-due-check — runs the due-date reminder check directly,
+// on demand, instead of relying only on the in-process 9am/9pm timer.
+//
+// This matters on Render's free tier: the service sleeps after ~15 minutes
+// of no traffic, and a sleeping process can't run a scheduled job no
+// matter what time it was set for. Point an external scheduler (e.g.
+// cron-job.org, UptimeRobot) at this URL for your two check times —
+// hitting it both wakes the service AND runs the check in the same
+// request, so you're not relying on the dyno happening to already be
+// awake at the exact moment the internal timer fires.
+//
+// Protected by a shared secret (CRON_SECRET) so random visitors can't
+// trigger it or see it ran.
+app.get("/api/cron/run-due-check", async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.query.key !== secret) {
+    return res.status(403).json({ error: "Forbidden." });
+  }
+  try {
+    await reminderCron.checkDueDates();
+    res.json({ ok: true, ranAt: new Date().toISOString() });
+  } catch (err) {
+    console.error("[server] /api/cron/run-due-check failed:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Fallback: anything else under /api that wasn't matched
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
